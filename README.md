@@ -2,7 +2,7 @@
 
 **First Place, Anthropic Claude Builders Hackathon 2026**
 
-[Live demo](https://opslens-mcp.vercel.app) · Python · FastAPI · Anthropic Claude · Model Context Protocol · Next.js 14 · SSE
+[Live app](https://opslens-mcp.vercel.app) · Python · FastAPI · Anthropic Claude · Model Context Protocol · Next.js 14 · SSE
 
 > *"The most responsible AI is not the one with the most confidence; it is the one that knows what it does not know."*
 
@@ -237,7 +237,12 @@ npm run dev
 
 The `.env.local` step makes the browser stream SSE directly from FastAPI rather than through the Next.js rewrite proxy, which buffers and breaks streaming.
 
-Open http://localhost:3000, pick an incident and click **Start RCA**. The agent panels light up live, the gateway log shows every tool call, and the report renders with its human review checklist. **Export .md** downloads the report with the full audit trail.
+Open http://localhost:3000, pick an incident from the queue (or file a **New report** against any asset) and click **Run investigation**. The console is organised in tabs:
+
+- **Overview**: live progress while the agents work, then the verdict, key metrics, the full report with its human review checklist and drafts, and shortcuts into each agent's reasoning.
+- **Agents**: one agent at a time in pipeline order, with previous and next navigation.
+- **Safety Gateway**: every tool call with risk and access level, filterable by decision and agent.
+- **Run details**: timeline, reasoning engine, LLM usage and cost, and Markdown or JSON export with the full audit trail.
 
 ## API
 
@@ -271,7 +276,7 @@ backend/
   mcp_server/
     server.py           MCP stdio server
     tools/              telemetry, knowledge (SOP retrieval), actions (drafts), registry
-  data/                 Synthetic dataset generator, SOPs, demo incidents, parts catalog
+  data/                 Synthetic dataset generator, SOPs, incident queue, parts catalog
   tests/                pytest suite and end to end smoke test
   evals/                Evaluation harness and latest results
 frontend/               Next.js 14 dashboard with live SSE streaming

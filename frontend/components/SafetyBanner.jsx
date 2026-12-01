@@ -76,7 +76,7 @@ export default function SafetyBanner({ status, blocked, totalCalls, verdict }) {
     <div
       key={flash ? "do-not-restart" : tone}
       className={clsx(
-        "relative flex items-center justify-between gap-4 rounded-2xl border px-5 py-4 shadow-card",
+        "relative flex flex-col gap-4 rounded-2xl border px-5 py-4 shadow-card sm:flex-row sm:items-center sm:justify-between",
         palette.wrap,
         flash && "animate-flashRed"
       )}
@@ -98,7 +98,7 @@ export default function SafetyBanner({ status, blocked, totalCalls, verdict }) {
           )}
         </div>
       </div>
-      <div className="flex items-center gap-5 text-xs flex-none">
+      <div className="flex items-center gap-5 text-xs flex-none self-end sm:self-auto">
         <div className="text-right">
           <div className={clsx("uppercase tracking-wider text-[10px] font-semibold", palette.meta)}>
             Calls audited

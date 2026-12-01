@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import clsx from "clsx";
 import { Shield, Lock, ArrowRight, XCircle, CheckCircle2 } from "lucide-react";
 import { Card, CardBody } from "./ui/Card";
@@ -9,6 +9,12 @@ import { AGENT_META } from "@/lib/agents";
 
 const RISK_TONE = { low: "ok", medium: "warn", high: "danger" };
 
+const STATUS_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "approved", label: "Approved" },
+  { id: "blocked", label: "Blocked" },
+];
+
 /**
  * Visible MCP / Safety Gateway audit log.
  *
@@ -16,8 +22,13 @@ const RISK_TONE = { low: "ok", medium: "warn", high: "danger" };
  *   agent → gateway decision → tool → duration
  * Blocked rows are highlighted; the gateway's rejection_reason is shown
  * to make the safety policy completely transparent to the operator.
+ *
+ * While a run streams, rows come from SSE events. Once the report exists,
+ * its `tool_log` is used instead because it also carries risk and access.
  */
-export default function MCPGateway({ events }) {
+export default function MCPGateway({ events, toolLog, agentFilter = "all", onAgentFilterChange }) {
+  const [statusFilter, setStatusFilter] = useState("all");
+
   const rows = useMemo(
     () =>
       events.filter((e) => e.type === "tool_call" || e.type === "tool_blocked" || e.type === "tool_result"),
@@ -26,6 +37,13 @@ export default function MCPGateway({ events }) {
 
   // Collapse tool_call + tool_result pairs into single rows keyed by order.
   const collapsed = useMemo(() => {
+    if (toolLog?.length) {
+      return toolLog.map((t) => ({
+        ...t,
+        agent: t.requested_by,
+        status: t.approved ? "approved" : "blocked",
+      }));
+    }
     const out = [];
     for (const evt of rows) {
       if (evt.type === "tool_call" || evt.type === "tool_blocked") {
@@ -45,47 +63,89 @@ export default function MCPGateway({ events }) {
       }
     }
     return out;
-  }, [rows]);
+  }, [rows, toolLog]);
+
+  const agents = useMemo(() => [...new Set(collapsed.map((r) => r.agent).filter(Boolean))], [collapsed]);
+  const blockedTotal = collapsed.filter((r) => r.status === "blocked").length;
+  // Keep each row's position in the full audit trail when filtering.
+  const visible = collapsed
+    .map((row, i) => ({ row, index: i + 1 }))
+    .filter(({ row }) => statusFilter === "all" || row.status === statusFilter)
+    .filter(({ row }) => agentFilter === "all" || row.agent === agentFilter);
 
   return (
     <Card className="h-full">
-      {/*
-        Custom header (not <CardHeader>) because the right-column panel is
-        narrow (~25%); the default justify-between layout caused the title
-        to wrap onto 3 lines while the badges floated awkwardly. Here the
-        title gets its own row, and both badges sit on a tidy second row.
-      */}
-      <div className="flex items-start gap-3 px-5 py-4 border-b border-border">
-        <div className="flex-none rounded-xl p-2.5 bg-indigo-100 text-indigo-700">
-          <Shield size={18} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-bold text-ink tracking-tight leading-snug">
-            MCP Safety Gateway
+      <div className="flex flex-wrap items-start justify-between gap-4 px-5 py-4 border-b border-border">
+        <div className="flex items-start gap-3">
+          <div className="flex-none rounded-xl p-2.5 bg-indigo-100 text-indigo-700">
+            <Shield size={18} />
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <Badge tone="accent">
-              <Lock size={10} /> non-overridable
-            </Badge>
-            <Badge tone="info">
-              <span className="font-mono">{collapsed.length}</span> calls
-            </Badge>
-          </div>
-          <div className="mt-2 text-xs text-muted leading-snug">
-            Deterministic policy layer between every agent and every MCP tool.
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-ink tracking-tight leading-snug">MCP Safety Gateway</div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <Badge tone="accent">
+                <Lock size={10} /> non-overridable
+              </Badge>
+              <Badge tone="info">
+                <span className="font-mono">{collapsed.length}</span> calls
+              </Badge>
+              <Badge tone={blockedTotal ? "danger" : "ok"}>
+                <span className="font-mono">{blockedTotal}</span> blocked
+              </Badge>
+            </div>
+            <div className="mt-2 text-xs text-muted leading-snug">
+              Deterministic policy layer between every agent and every MCP tool: allow lists per agent, hard limits,
+              purchase caps and override detection.
+            </div>
           </div>
         </div>
+        {collapsed.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-lg border border-border bg-slate-50 p-0.5">
+              {STATUS_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setStatusFilter(f.id)}
+                  className={clsx(
+                    "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors",
+                    statusFilter === f.id ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600 hover:text-ink"
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            {onAgentFilterChange && (
+              <select
+                aria-label="Filter by agent"
+                value={agentFilter}
+                onChange={(e) => onAgentFilterChange(e.target.value)}
+                className="focus-ring rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs text-ink"
+              >
+                <option value="all">All agents</option>
+                {agents.map((a) => (
+                  <option key={a} value={a}>
+                    {AGENT_META[a]?.label || a}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
       </div>
       <CardBody>
         {collapsed.length === 0 && (
           <div className="text-xs text-muted italic py-8 text-center">
-            No tool calls yet. Start an investigation to see the audit trail populate live.
+            No tool calls yet. Run an investigation to see the audit trail populate live.
           </div>
+        )}
+        {collapsed.length > 0 && visible.length === 0 && (
+          <div className="text-xs text-muted italic py-8 text-center">No calls match these filters.</div>
         )}
 
         <ol className="space-y-2">
-          {collapsed.map((row, idx) => (
-            <GatewayRow key={idx} row={row} index={idx + 1} />
+          {visible.map(({ row, index }) => (
+            <GatewayRow key={index} row={row} index={index} />
           ))}
         </ol>
       </CardBody>
@@ -115,7 +175,7 @@ function GatewayRow({ row, index }) {
         <span className="font-mono text-[11px] font-semibold text-muted">
           #{String(index).padStart(2, "0")}
         </span>
-        <Badge tone="default">{row.agent?.replace("_", " ")}</Badge>
+        <Badge tone="default">{agentMeta?.label || row.agent?.replace("_", " ")}</Badge>
         <ArrowRight size={12} className="text-slate-400" />
         {blocked ? (
           <Badge tone="danger">

@@ -63,3 +63,23 @@ export const AGENT_ORDER = [
   "safety_critic",
   "synthesis_agent",
 ];
+
+// What each agent contributes to the investigation, shown on the Agents tab.
+export const AGENT_ROLE_DETAIL = {
+  data_agent: "Pulls 72 hours of sensor history, nameplate specs and the maintenance log, and reports deltas against baseline. It never speculates about causes.",
+  pattern_agent: "Runs design-limit diagnostics and searches the fleet incident history for the closest analogues to the current symptom.",
+  hypothesis_agent: "Turns the evidence into 2 to 3 ranked root causes, each with a likelihood and the evidence behind it. Re-runs in round 2 to challenge round 1.",
+  safety_critic: "Applies the deterministic safety decision tree, cites the governing SOPs and sets the restart verdict. Its veto cannot be overridden.",
+  synthesis_agent: "Writes the final report and known unknowns, and drafts the CAPA and parts requisition only when the Safety Critic permits.",
+};
+
+/** First meaningful line of an agent's latest message, for summary cards. */
+export function agentHeadline(messages) {
+  const last = messages?.[messages.length - 1];
+  if (!last?.content) return null;
+  const line = last.content
+    .split("\n")
+    .map((l) => l.replace(/^[\s\-*•]+/, "").trim())
+    .find((l) => l && !l.endsWith(":"));
+  return line || last.content.split("\n")[0];
+}
