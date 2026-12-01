@@ -2,8 +2,8 @@
 
 import clsx from "clsx";
 import { User, Clock, Layers, Inbox, FilePlus2 } from "lucide-react";
-import { Card, CardBody } from "./ui/Card";
-import { Badge } from "./ui/Badge";
+import { Card, CardBody } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 
 // severity_hint -> visual config. Coloured left border conveys severity
 // without the noisy triangle icon.

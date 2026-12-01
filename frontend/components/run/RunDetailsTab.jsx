@@ -1,10 +1,10 @@
 "use client";
 
 import { Braces, Cpu, Download, FileText, Timer } from "lucide-react";
-import { Card, CardBody, CardHeader } from "./ui/Card";
-import { Badge } from "./ui/Badge";
-import { Button } from "./ui/Button";
-import { engineLabel } from "./AppHeader";
+import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { engineLabel, reportDuration } from "@/lib/format";
 import { AGENT_META } from "@/lib/agents";
 import { downloadReportJson, downloadReportMarkdown } from "@/lib/report";
 
@@ -20,7 +20,6 @@ export default function RunDetailsTab({ report, events, health }) {
   }
 
   const started = new Date(report.started_at);
-  const seconds = (new Date(report.completed_at) - started) / 1000;
   const llm = report.llm_summary || {};
   const toolLog = report.tool_log || [];
   const byAccess = toolLog.reduce((acc, t) => ({ ...acc, [t.access]: (acc[t.access] || 0) + 1 }), {});
@@ -48,7 +47,7 @@ export default function RunDetailsTab({ report, events, health }) {
             <Item label="Asset" value={<span className="font-mono">{report.asset_id}</span>} />
             {report.run_id && <Item label="Run ID" value={<span className="font-mono">{report.run_id}</span>} />}
             <Item label="Started" value={started.toLocaleString()} />
-            <Item label="Time to report" value={seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${seconds.toFixed(2)} s`} />
+            <Item label="Time to report" value={reportDuration(report, 2)} />
             <Item label="Debate rounds" value="2 + final synthesis" />
             <Item label="Tool calls" value={`${toolLog.length} (${Object.entries(byAccess).map(([k, v]) => `${v} ${k}`).join(", ")})`} />
             <Item label="Blocked" value={toolLog.filter((t) => !t.approved).length} />

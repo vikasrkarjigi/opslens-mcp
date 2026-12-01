@@ -1,19 +1,8 @@
 "use client";
 
 import { Cpu, Radar, Wrench } from "lucide-react";
-import { Badge } from "./ui/Badge";
-
-/** Human-readable name of the reasoning engine behind the agents. */
-export function engineLabel(health) {
-  if (!health) return null;
-  if (health.mock_llm) return "Rules engine";
-  const model = health.llm_model || "LLM";
-  // claude-sonnet-5-5 -> Claude Sonnet 5.5
-  return model.replace(
-    /^claude-([a-z]+)-(\d+)-(\d+)$/,
-    (_, family, major, minor) => `Claude ${family[0].toUpperCase()}${family.slice(1)} ${major}.${minor}`
-  );
-}
+import { Badge } from "@/components/ui/Badge";
+import { engineLabel } from "@/lib/format";
 
 export default function AppHeader({ health }) {
   return (

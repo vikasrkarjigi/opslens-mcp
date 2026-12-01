@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import clsx from "clsx";
 import { Shield, Lock, ArrowRight, XCircle, CheckCircle2 } from "lucide-react";
-import { Card, CardBody } from "./ui/Card";
-import { Badge } from "./ui/Badge";
+import { Card, CardBody } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 import { AGENT_META } from "@/lib/agents";
 
 const RISK_TONE = { low: "ok", medium: "warn", high: "danger" };

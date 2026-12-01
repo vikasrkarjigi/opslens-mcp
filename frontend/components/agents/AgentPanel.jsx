@@ -2,8 +2,8 @@
 
 import clsx from "clsx";
 import { Loader2, CheckCircle2 } from "lucide-react";
-import { Card, CardBody, CardHeader } from "./ui/Card";
-import { Badge } from "./ui/Badge";
+import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 import { AGENT_META } from "@/lib/agents";
 
 /**

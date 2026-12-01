@@ -260,6 +260,8 @@ Open http://localhost:3000, pick an incident from the queue (or file a **New rep
 
 ## Repository layout
 
+A full module map, request sequence diagram and "how to extend" guide (adding a tool, an agent, an LLM provider or a gateway policy) live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ```
 backend/
   app/
@@ -279,7 +281,12 @@ backend/
   data/                 Synthetic dataset generator, SOPs, incident queue, parts catalog
   tests/                pytest suite and end to end smoke test
   evals/                Evaluation harness and latest results
-frontend/               Next.js 14 dashboard with live SSE streaming
+frontend/
+  app/page.jsx          Layout and tab navigation
+  hooks/                useInvestigation: intake, run lifecycle, derived state
+  lib/                  API client (SSE over POST), event selectors, exports, formatters
+  components/           layout, intake, overview, report, agents, gateway, run, ui
+docs/                   Architecture guide
 .github/workflows/      Lint, tests, evals and frontend build in CI
 ```
 
