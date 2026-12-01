@@ -1,9 +1,9 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "OpsLens MCP: Multi-Agent Industrial RCA",
+  title: "OpsLens | Industrial Root Cause Analysis",
   description:
-    "Auditable, multi-agent root-cause analysis built on Anthropic's Model Context Protocol.",
+    "Multi-agent root cause analysis for industrial equipment, with a deterministic safety gateway and full audit trail.",
 };
 
 export default function RootLayout({ children }) {

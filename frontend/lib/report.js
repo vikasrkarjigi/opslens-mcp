@@ -2,12 +2,20 @@
  * Build a Markdown export of an RCA report and trigger a browser download.
  */
 export function downloadReportMarkdown(report) {
-  const md = renderReportMarkdown(report);
-  const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+  download(renderReportMarkdown(report), "text/markdown;charset=utf-8", `${report.incident_id}-rca.md`);
+}
+
+/** Raw report JSON, for integrations (CMMS, quality systems, data lakes). */
+export function downloadReportJson(report) {
+  download(JSON.stringify(report, null, 2), "application/json", `${report.incident_id}-rca.json`);
+}
+
+function download(content, type, filename) {
+  const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${report.incident_id}-rca.md`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -82,6 +90,24 @@ export function renderReportMarkdown(r) {
     r.capa_draft.preventive_actions.forEach((a) => lines.push(`- ${a}`));
     lines.push("");
     lines.push(`**Approvals required:** ${r.capa_draft.approvals_required.join(", ")}`);
+  }
+  if (r.parts_requisition) {
+    const pr = r.parts_requisition;
+    lines.push("");
+    lines.push(`## Spare Parts Requisition (${pr.requisition_id})`);
+    lines.push(`> ${pr.draft_status}`);
+    lines.push("");
+    lines.push("| Part | Description | Qty | Unit | Total | Supplier | Lead time |");
+    lines.push("|---|---|---|---|---|---|---|");
+    pr.lines.forEach((l) =>
+      lines.push(
+        `| ${l.part_id} | ${mdEscape(l.description)} | ${l.qty} | $${l.unit_cost_usd.toFixed(2)}` +
+          ` | $${l.extended_cost_usd.toFixed(2)} | ${mdEscape(l.supplier)} | ${l.lead_time_days} days |`
+      )
+    );
+    lines.push("");
+    lines.push(`**Total:** $${pr.total_cost_usd.toFixed(2)}, expected in ${pr.expected_lead_time_days} days`);
+    lines.push(`**Approvals required:** ${pr.approvals_required.join(", ")}`);
   }
   if (toolLog.length) {
     lines.push("");
