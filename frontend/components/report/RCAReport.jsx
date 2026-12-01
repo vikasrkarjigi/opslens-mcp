@@ -12,9 +12,9 @@ import {
   ShieldX,
   ShoppingCart,
 } from "lucide-react";
-import { Card, CardBody, CardHeader } from "./ui/Card";
-import { Badge } from "./ui/Badge";
-import { Button } from "./ui/Button";
+import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { downloadReportMarkdown } from "@/lib/report";
 
 const SEVERITY_ICON = {

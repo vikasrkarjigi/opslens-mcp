@@ -3,8 +3,8 @@
 import clsx from "clsx";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Shield } from "lucide-react";
 import AgentPanel from "./AgentPanel";
-import { Card, CardBody } from "./ui/Card";
-import { Button } from "./ui/Button";
+import { Card, CardBody } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
 import { AGENT_META, AGENT_ORDER, AGENT_ROLE_DETAIL } from "@/lib/agents";
 
 /**

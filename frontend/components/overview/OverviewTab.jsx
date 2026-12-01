@@ -16,9 +16,10 @@ import {
   Shield,
 } from "lucide-react";
 import SafetyBanner from "./SafetyBanner";
-import RCAReport from "./RCAReport";
-import { Card, CardBody } from "./ui/Card";
+import RCAReport from "@/components/report/RCAReport";
+import { Card, CardBody } from "@/components/ui/Card";
 import { AGENT_META, AGENT_ORDER, agentHeadline } from "@/lib/agents";
+import { reportDuration } from "@/lib/format";
 
 export default function OverviewTab({
   running,
@@ -154,12 +155,11 @@ function LivePipeline({ agentState, messagesByRole, onOpenAgent }) {
 
 function KpiRow({ report, totalCalls, blockedCount }) {
   const conf = Math.round(report.confidence * 100);
-  const seconds = (new Date(report.completed_at) - new Date(report.started_at)) / 1000;
   const kpis = [
     { Icon: Gauge, label: "Confidence", value: `${conf}%`, tone: conf >= 70 ? "text-emerald-700" : conf >= 50 ? "text-amber-700" : "text-rose-700" },
     { Icon: ShieldCheck, label: "Tool calls audited", value: totalCalls, tone: "text-ink" },
     { Icon: ShieldOff, label: "Blocked by gateway", value: blockedCount, tone: blockedCount ? "text-rose-700" : "text-ink" },
-    { Icon: Clock3, label: "Time to report", value: seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${seconds.toFixed(1)} s`, tone: "text-ink" },
+    { Icon: Clock3, label: "Time to report", value: reportDuration(report), tone: "text-ink" },
   ];
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
