@@ -10,3 +10,4 @@ data/incidents.json
 data/quality_records.json
 data/safety_protocols.json
 # committed (hand-curated): demo_incidents.json, sop_documents.md
+data/feedback.jsonl

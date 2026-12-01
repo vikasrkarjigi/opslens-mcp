@@ -17,10 +17,10 @@ class AgentRole(str, Enum):
 
 
 class IncidentRequest(BaseModel):
-    incident_id: str = Field(..., description="Operator-supplied incident identifier")
-    asset_id: str = Field(..., description="Equipment / asset identifier, e.g. PUMP-204")
-    description: str = Field(..., description="Free-text operator description of the symptom")
-    site: str = Field(default="PLANT-1")
+    incident_id: str = Field(..., max_length=64, description="Operator-supplied incident identifier")
+    asset_id: str = Field(..., max_length=64, description="Equipment / asset identifier, e.g. PUMP-204")
+    description: str = Field(..., max_length=4000, description="Free-text operator description of the symptom")
+    site: str = Field(default="PLANT-1", max_length=64)
     reported_at: datetime = Field(default_factory=datetime.utcnow)
 
 
@@ -105,10 +105,22 @@ class RCAReport(BaseModel):
     safety: SafetyVerdict
     human_review_checklist: list[HumanReviewItem] = []
     capa_draft: CAPADraft | None = None
+    parts_requisition: dict[str, Any] | None = None
     transcript: list[AgentMessage] = []
     tool_log: list[ToolCall] = []
     llm_trace: list[dict[str, Any]] = []
     llm_summary: dict[str, Any] = {}
+    run_id: str = ""
+
+
+class Feedback(BaseModel):
+    """Operator verdict on a finished RCA, captured for the eval feedback loop."""
+
+    incident_id: str = Field(..., max_length=64)
+    run_id: str = Field(default="", max_length=64)
+    verdict_correct: bool | None = None
+    hypothesis_correct: bool | None = None
+    notes: str = Field(default="", max_length=2000)
 
 
 class StreamEvent(BaseModel):

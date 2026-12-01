@@ -52,10 +52,9 @@ class StdioMCPClient:
         self._loop = asyncio.new_event_loop()
 
     async def _with_session(self, fn):
-        async with self._stdio_client(self._params) as (r, w):
-            async with self._ClientSession(r, w) as session:
-                await session.initialize()
-                return await fn(session)
+        async with self._stdio_client(self._params) as (r, w), self._ClientSession(r, w) as session:
+            await session.initialize()
+            return await fn(session)
 
     def list_tools(self) -> list[dict[str, Any]]:
         async def _do(session):

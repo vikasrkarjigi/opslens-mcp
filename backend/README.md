@@ -7,7 +7,7 @@ Multi-agent industrial RCA system built on Anthropic's Model Context Protocol.
 ## What you get
 
 - **FastAPI backend** with `/rca` (sync) and `/rca/stream` (Server-Sent Events) endpoints.
-- **Local MCP server** (`mcp_server/server.py`) exposing **8 tools** (7 read only, 1 draft only):
+- **Local MCP server** (`mcp_server/server.py`) exposing **10 tools** (8 read only, 2 draft only):
   1. `query_sensor_data`
   2. `get_maintenance_history`
   3. `search_incident_database`
@@ -15,31 +15,41 @@ Multi-agent industrial RCA system built on Anthropic's Model Context Protocol.
   5. `run_diagnostic_check`
   6. `get_safety_protocols`
   7. `search_sop`
-  8. `generate_capa_draft` (draft only, suppressed on a safety veto)
+  8. `check_spare_parts`
+  9. `generate_capa_draft` (draft only, suppressed on a safety veto)
+  10. `draft_purchase_requisition` (draft only, suppressed on a safety veto, quantity and cost capped by the gateway)
 - **Visible Safety Gateway** (`app/safety_gateway.py`) - deterministic policy layer every tool call passes through. Cannot be overridden by an LLM.
 - **5 specialised agents** that debate over 2 rounds: Data, Pattern, Hypothesis, Safety Critic, Synthesis.
 - **Synthetic industrial dataset** (`data/synthetic_dataset.py`) - 30 days of hourly sensor traces for 4 assets (pump, compressor, heat exchanger, motor) with embedded faults, plus maintenance history, historical incidents, and safety protocols.
-- **Mock LLM mode** - the whole system runs end-to-end with **zero API keys** using deterministic rule-based reasoning. Drop in `ANTHROPIC_API_KEY` to upgrade to Claude.
+- **Provider agnostic LLM layer** (`app/llm/`) - Claude by default, or any OpenAI-compatible endpoint (OpenAI, OpenRouter, DeepSeek, Moonshot, Gemini, or a self-hosted model behind vLLM / Ollama / TGI), with per-agent model routing, retries with backoff, validated JSON output and cost tracing.
+- **Mock LLM mode** - the whole system runs end-to-end with **zero API keys** using deterministic rule-based reasoning. Drop in `ANTHROPIC_API_KEY` (or `LLM_BASE_URL`) to upgrade. See `.env.example` for every setting.
+- **Observability** - per-run LLM traces on every report, `GET /metrics` across runs, and a `POST /feedback` loop.
 
 ## Layout
 
 ```
 backend/
-├── app/                    # FastAPI + orchestrator + agents + gateway
-│   ├── main.py
-│   ├── orchestrator.py
-│   ├── agents.py
-│   ├── safety_gateway.py
-│   ├── mcp_client.py
+├── app/
+│   ├── main.py             # FastAPI routes
+│   ├── orchestrator.py     # 2 round debate; gateway, tracer and agents are per run
+│   ├── safety_gateway.py   # deterministic policy layer + audit trail
+│   ├── agents/             # base.py + one module per agent
+│   ├── llm/                # providers.py (Anthropic, OpenAI-compatible) + client.py
+│   ├── tracing.py          # LLM spans: tokens, cost, latency, retries
+│   ├── metrics.py          # /metrics aggregates
+│   ├── feedback.py         # /feedback store
+│   ├── mcp_client.py       # in-process or stdio MCP client
 │   ├── schemas.py
 │   └── config.py
-├── mcp_server/             # MCP server (stdio) + tool implementations
-│   ├── server.py
-│   └── tools.py
-├── data/                   # Synthetic dataset (regenerates on first import)
-│   └── synthetic_dataset.py
-├── tests/smoke_test.py     # End-to-end test
-├── requirements.txt
+├── mcp_server/
+│   ├── server.py           # MCP stdio server
+│   └── tools/              # telemetry, knowledge, actions, registry
+├── data/                   # synthetic dataset (regenerates on first import), SOPs, parts catalog
+├── tests/                  # pytest suite + smoke_test.py
+├── evals/                  # evaluation harness + latest results
+├── requirements.txt        # runtime
+├── requirements-hf.txt     # optional: Hugging Face embedding retrieval
+├── pytest.ini / ruff.toml
 ├── run.ps1 / run.sh
 └── .env.example
 ```
@@ -53,22 +63,27 @@ cd backend
 
 That script creates a venv, installs deps, regenerates the synthetic dataset, and starts the API on `http://localhost:8000`.
 
-### Smoke test (no server needed)
+### Tests (no server needed)
 
 ```powershell
 cd backend
-python -m tests.smoke_test
+pip install pytest ruff
+python -m pytest            # unit + API tests
+python -m tests.smoke_test  # end to end smoke test
+python -m evals.run_evals   # evaluation harness
+ruff check .
 ```
 
-Expected output:
+Expected smoke test output:
 ```
-Top hypothesis (p=0.65): Outer race spalling on drive-end bearing ...
-Confidence: 0.65
-Tool calls executed: 8
-Tool calls blocked by gateway: 0
-Human review checklist:
+[DEMO-001] Top hypothesis (p=0.65): Outer race spalling on drive-end bearing ...
+[DEMO-001] Confidence: 0.65  Verdict: CAUTION_REQUIRED
+[DEMO-001] Tool calls executed: 14
+[DEMO-001] Tool calls blocked by gateway: 0
   [critical] Lock-Out / Tag-Out (LOTO) ...
   ...
+[INC-3005] Verdict: DO_NOT_RESTART
+...
 SMOKE TEST OK
 ```
 
@@ -81,6 +96,12 @@ curl http://localhost:8000/tools
 
 # canned demo
 curl http://localhost:8000/demo
+
+# aggregates over recent runs, and the feedback loop
+curl http://localhost:8000/metrics
+curl -X POST http://localhost:8000/feedback `
+  -H "Content-Type: application/json" `
+  -d '{"incident_id":"INC-1042","verdict_correct":true,"hypothesis_correct":true}'
 
 # real incident (sync)
 curl -X POST http://localhost:8000/rca `
@@ -123,15 +144,18 @@ Orchestrator
    ├── Round 2 (debate)
    │     ├── HypothesisAgent revisits with full context
    │     └── SafetyCritic re-checks the proposed plan
-   └── SynthesisAgent → final RCAReport with:
+   └── SynthesisAgent → SafetyGateway → generate_capa_draft, check_spare_parts,
+         │                draft_purchase_requisition (all skipped on DO_NOT_RESTART)
+         └── final RCAReport with:
          • top hypothesis + alternatives + likelihoods
          • known unknowns
          • human review checklist (the engineer is the final decision-maker)
-         • full transcript + every gateway-audited tool call
+         • CAPA and purchase requisition drafts for human approval
+         • full transcript + every gateway-audited tool call + LLM trace
 ```
 
 ## Next steps
 
-- Wire a Next.js UI to `/rca/stream` and render the agent transcript + gateway audit live.
-- Deploy backend to Railway, frontend to Vercel.
-- Replace synthetic dataset with a customer feed when piloting.
+- Promote reviewed `/feedback` rows into the evaluation golden set.
+- Move `/metrics` and feedback to a shared store for multi-instance deployments.
+- Replace the synthetic dataset and parts catalog with customer historian and ERP feeds.
