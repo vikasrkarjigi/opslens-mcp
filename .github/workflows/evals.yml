@@ -1,4 +1,4 @@
-name: evals
+name: ci
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  evals:
+  backend:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -16,13 +16,35 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt pytest ruff
+      - name: Lint
+        run: ruff check .
+      - name: Unit and API tests
+        run: python -m pytest
       - name: Smoke test
         run: python -m tests.smoke_test
-      - name: Evaluation harness (fails the build on any verdict or gateway regression)
+      - name: Evaluation harness (fails the build on any verdict, robustness or gateway regression)
         run: python -m evals.run_evals --runs 30
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: eval-results
           path: backend/evals/results/latest.json
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Production build
+        run: npm run build

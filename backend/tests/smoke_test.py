@@ -5,8 +5,6 @@ Run from the `backend/` directory:
 """
 from __future__ import annotations
 
-import json
-
 from app.orchestrator import Orchestrator
 from app.schemas import IncidentRequest
 

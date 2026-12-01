@@ -1,6 +1,6 @@
 """OpsLens MCP server (stdio transport).
 
-Exposes the 6 industrial-RCA tools defined in `tools.py` via Anthropic's
+Exposes the industrial-RCA tools registered in `tools/registry.py` via Anthropic's
 Model Context Protocol so any MCP-compatible client (Claude Desktop, the
 OpsLens FastAPI orchestrator, etc.) can use them.
 

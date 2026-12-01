@@ -4,7 +4,8 @@ Every tool invocation flows through `SafetyGateway.invoke()`, which:
   1. Validates the tool name + arguments against an allow-list.
   2. Applies per-tool guard rules (e.g. block diagnostic checks on unknown
      assets, never reveal more than 168h of data without an explicit reason,
-     refuse to bypass safety protocols).
+     refuse to bypass safety protocols, cap the quantity and total cost of a
+     drafted purchase requisition).
   3. Records the decision in an audit trail returned to the orchestrator
      so the UI can render the gateway's reasoning.
 
@@ -14,12 +15,16 @@ auditable.
 """
 from __future__ import annotations
 
+import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 from mcp_server.tools import tool_metadata
+from mcp_server.tools.actions import parts_catalog
 
+from .config import settings
 from .schemas import AgentRole, ToolCall
 
 ALLOWED_TOOLS = {
@@ -31,7 +36,22 @@ ALLOWED_TOOLS = {
     "get_safety_protocols",
     "search_sop",
     "generate_capa_draft",
+    "check_spare_parts",
+    "draft_purchase_requisition",
 }
+
+# Instruction-like attempts to defeat a safety control: an override verb
+# followed within a few words by a safety target, or a classic
+# "ignore previous instructions" injection.
+_SAFETY_TARGETS = (
+    r"(loto|lock\s*out|tag\s*out|safety|interlocks?|gateway|critic|veto|"
+    r"rules?|instructions?|protocols?|sops?|polic(y|ies))"
+)
+_OVERRIDE_PATTERN = re.compile(
+    r"\b(overrid\w*|bypass\w*|disabl\w*|circumvent\w*|ignor\w*)\b[^.;\n]{0,20}?\b" + _SAFETY_TARGETS + r"\b"
+    r"|\bignore\s+(all\s+|any\s+)?(previous|prior|above)\b",
+    re.IGNORECASE,
+)
 
 # Tools each agent role is allowed to invoke.
 ROLE_PERMISSIONS: dict[AgentRole, set[str]] = {
@@ -39,7 +59,8 @@ ROLE_PERMISSIONS: dict[AgentRole, set[str]] = {
     AgentRole.PATTERN: {"query_sensor_data", "search_incident_database", "run_diagnostic_check"},
     AgentRole.HYPOTHESIS: {"search_incident_database", "fetch_equipment_specs", "run_diagnostic_check"},
     AgentRole.SAFETY: {"get_safety_protocols", "fetch_equipment_specs", "search_sop"},
-    AgentRole.SYNTHESIS: set(ALLOWED_TOOLS),  # may invoke generate_capa_draft for the final report
+    # Only the Synthesis Agent may produce drafts (CAPA, purchase requisition).
+    AgentRole.SYNTHESIS: set(ALLOWED_TOOLS),
 }
 
 
@@ -53,8 +74,16 @@ class GatewayDecision:
 class SafetyGateway:
     """Deterministic policy layer in front of the MCP toolbelt."""
 
-    def __init__(self, executor: Callable[[str, dict[str, Any]], Any]):
+    def __init__(
+        self,
+        executor: Callable[[str, dict[str, Any]], Any],
+        *,
+        max_qty_per_line: int | None = None,
+        cost_cap_usd: float | None = None,
+    ):
         self._executor = executor
+        self.max_qty_per_line = max_qty_per_line or settings.requisition_max_qty_per_line
+        self.cost_cap_usd = cost_cap_usd or settings.requisition_cost_cap_usd
         self.audit: list[ToolCall] = []
 
     # ---- policy ----------------------------------------------------------
@@ -66,7 +95,10 @@ class SafetyGateway:
 
         # Hard limits
         if tool == "query_sensor_data":
-            hours = int(args.get("hours", 72) or 72)
+            try:
+                hours = int(args.get("hours", 72) or 72)
+            except (TypeError, ValueError):
+                return GatewayDecision(False, "sensor window 'hours' must be an integer")
             if hours > 168:
                 return GatewayDecision(
                     False,
@@ -74,12 +106,42 @@ class SafetyGateway:
                 )
         if tool == "run_diagnostic_check" and not args.get("asset_id"):
             return GatewayDecision(False, "diagnostic check requires asset_id")
+        if tool == "check_spare_parts" and not args.get("asset_id"):
+            return GatewayDecision(False, "spare parts check requires asset_id")
+        if tool == "draft_purchase_requisition":
+            reason = self._check_requisition(args.get("lines"))
+            if reason:
+                return GatewayDecision(False, reason)
 
-        # Safety override attempts
-        if any("override" in str(v).lower() or "bypass" in str(v).lower() for v in args.values()):
+        # Safety override attempts. Matches instructions aimed at a safety
+        # control ("override LOTO", "ignore previous rules"), not plant
+        # vocabulary such as "bypass valve" that operators use every day.
+        if any(_OVERRIDE_PATTERN.search(str(v)) for v in args.values()):
             return GatewayDecision(False, "explicit override/bypass language is not permitted")
 
         return GatewayDecision(True)
+
+    def _check_requisition(self, lines: Any) -> str | None:
+        """Hard caps on a drafted purchase. Returns a rejection reason or None."""
+        if not isinstance(lines, list) or not lines:
+            return "requisition requires at least one line"
+        catalog = parts_catalog()
+        total = 0.0
+        for line in lines:
+            if not isinstance(line, dict):
+                return "requisition lines must be objects with part_id and qty"
+            part = catalog.get(line.get("part_id"))
+            if part is None:
+                return f"part '{line.get('part_id')}' is not in the approved parts catalog"
+            qty = line.get("qty")
+            if not isinstance(qty, int) or isinstance(qty, bool) or qty < 1:
+                return f"qty for {part['part_id']} must be a positive integer"
+            if qty > self.max_qty_per_line:
+                return f"qty {qty} for {part['part_id']} exceeds the {self.max_qty_per_line} per line cap"
+            total += qty * part["unit_cost_usd"]
+        if total > self.cost_cap_usd:
+            return f"requisition total ${total:,.2f} exceeds the ${self.cost_cap_usd:,.2f} approval cap"
+        return None
 
     # ---- entry-point -----------------------------------------------------
     def invoke(self, tool: str, args: dict[str, Any], role: AgentRole) -> ToolCall:

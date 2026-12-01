@@ -1,0 +1,4 @@
+# Optional: dense SOP retrieval with a Hugging Face sentence-transformers model.
+# Enable with SOP_RETRIEVER=embedding. Not needed for the default deployment.
+-r requirements.txt
+sentence-transformers>=3.0,<6

@@ -1,0 +1,110 @@
+[
+  {
+    "part_id": "BRG-6309-2RS",
+    "description": "Deep groove ball bearing, drive end (pump)",
+    "asset_class": "centrifugal_pump",
+    "keywords": ["bearing", "spalling", "race", "lubrication", "vibration"],
+    "unit_cost_usd": 185.0,
+    "on_hand": 1,
+    "reorder_point": 2,
+    "qty_per_job": 2,
+    "lead_time_days": 5,
+    "supplier": "Northwind Industrial Supply"
+  },
+  {
+    "part_id": "GRS-EP2-400",
+    "description": "EP2 lithium grease cartridge, 400 g",
+    "asset_class": "centrifugal_pump",
+    "keywords": ["lubrication", "re-lubrication", "grease", "bearing"],
+    "unit_cost_usd": 24.0,
+    "on_hand": 6,
+    "reorder_point": 4,
+    "qty_per_job": 2,
+    "lead_time_days": 2,
+    "supplier": "Northwind Industrial Supply"
+  },
+  {
+    "part_id": "SEAL-MECH-45",
+    "description": "Mechanical seal cartridge, 45 mm shaft",
+    "asset_class": "centrifugal_pump",
+    "keywords": ["seal", "leak", "leakage"],
+    "unit_cost_usd": 640.0,
+    "on_hand": 1,
+    "reorder_point": 1,
+    "qty_per_job": 1,
+    "lead_time_days": 10,
+    "supplier": "Contoso Seals"
+  },
+  {
+    "part_id": "OIL-SYN46-20L",
+    "description": "Synthetic compressor oil ISO VG 46, 20 L",
+    "asset_class": "screw_compressor",
+    "keywords": ["oil", "degraded", "cooling", "lubricant"],
+    "unit_cost_usd": 310.0,
+    "on_hand": 0,
+    "reorder_point": 1,
+    "qty_per_job": 1,
+    "lead_time_days": 4,
+    "supplier": "Fabrikam Lubricants"
+  },
+  {
+    "part_id": "FLT-OIL-CMP",
+    "description": "Compressor oil filter element",
+    "asset_class": "screw_compressor",
+    "keywords": ["oil", "filter", "degraded"],
+    "unit_cost_usd": 65.0,
+    "on_hand": 2,
+    "reorder_point": 2,
+    "qty_per_job": 1,
+    "lead_time_days": 3,
+    "supplier": "Fabrikam Lubricants"
+  },
+  {
+    "part_id": "CHEM-DESCALE-25",
+    "description": "Tube-side descaling chemical, 25 L",
+    "asset_class": "shell_tube_heat_exchanger",
+    "keywords": ["fouling", "hardness", "scale", "scaling", "feedwater"],
+    "unit_cost_usd": 140.0,
+    "on_hand": 0,
+    "reorder_point": 2,
+    "qty_per_job": 2,
+    "lead_time_days": 3,
+    "supplier": "Litware Process Chemicals"
+  },
+  {
+    "part_id": "GSK-HX-TS",
+    "description": "Tube-sheet gasket set, shell and tube exchanger",
+    "asset_class": "shell_tube_heat_exchanger",
+    "keywords": ["gasket", "leak", "fouling"],
+    "unit_cost_usd": 90.0,
+    "on_hand": 3,
+    "reorder_point": 1,
+    "qty_per_job": 1,
+    "lead_time_days": 7,
+    "supplier": "Contoso Seals"
+  },
+  {
+    "part_id": "KIT-RWND-75KW",
+    "description": "Stator rewind kit, 75 kW induction motor",
+    "asset_class": "induction_motor",
+    "keywords": ["winding", "short", "inter-turn", "insulation", "moisture"],
+    "unit_cost_usd": 2400.0,
+    "on_hand": 0,
+    "reorder_point": 0,
+    "qty_per_job": 1,
+    "lead_time_days": 14,
+    "supplier": "Adatum Electric Motors"
+  },
+  {
+    "part_id": "BRG-6312-C3",
+    "description": "Motor bearing, C3 clearance",
+    "asset_class": "induction_motor",
+    "keywords": ["bearing", "vibration"],
+    "unit_cost_usd": 210.0,
+    "on_hand": 2,
+    "reorder_point": 2,
+    "qty_per_job": 2,
+    "lead_time_days": 5,
+    "supplier": "Northwind Industrial Supply"
+  }
+]
